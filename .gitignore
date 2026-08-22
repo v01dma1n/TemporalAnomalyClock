@@ -14,3 +14,7 @@
 
 /videos.tmp/
 /videos/
+
+# Onshape is the source of truth (see print3d/README.md) -- .step
+# exports are local slicing snapshots, not tracked going forward.
+/print3d/*.step
