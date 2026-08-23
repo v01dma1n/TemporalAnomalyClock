@@ -6,6 +6,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_app_desc.h"
+#include "esp_timer.h"
+#include "esp_system.h"
 
 #include <cstdio>
 #include <ctime>
@@ -123,6 +125,14 @@ void TemporalAnomalyClockApp::formatTime(char* txt, unsigned txt_size,
     strftime(txt, txt_size, format, &ti);
 }
 
+// If nobody ever joins the AP, give up and reboot rather than sitting in
+// the portal forever -- lets the device fall back to retrying its stored
+// WiFi credentials on its own (e.g. after a transient outage triggered
+// the double-reset AP request, or NTP_SYNC dropped here with no RTC).
+// Only counts down while no client is connected: once someone joins,
+// they get as long as they need to fill in the form.
+static constexpr int64_t kApNoClientTimeoutUs = 5 * 60 * 1000000LL;
+
 void TemporalAnomalyClockApp::activateAccessPoint() {
     _apManagerConcrete.setup(APP_HOST_NAME);
 
@@ -140,11 +150,17 @@ void TemporalAnomalyClockApp::activateAccessPoint() {
     // instruction -- 192.168.4.1 is the fixed default soft-AP address
     // (see base_access_point_manager.cpp's startSoftAp()).
     bool shownConnected = false;
+    int64_t startUs = esp_timer_get_time();
     while (true) {
         if (!shownConnected && _apManagerConcrete.isClientConnected()) {
             shownConnected = true;
             _displayManager->setAnimation(std::make_unique<StaticTextAnimation>(
                 "OPEN IN BROWSER:\nhttp://192.168.4.1"));
+        }
+        if (!shownConnected && esp_timer_get_time() - startUs > kApNoClientTimeoutUs) {
+            LOGINF("AP mode timed out with no client after %lld us; rebooting",
+                   (long long)kApNoClientTimeoutUs);
+            esp_restart();
         }
         vTaskDelay(pdMS_TO_TICKS(50));
     }
