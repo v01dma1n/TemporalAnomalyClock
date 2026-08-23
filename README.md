@@ -15,6 +15,10 @@ switching between the two should feel familiar. The VFD tube is gone —
 this generation targets a round pixel LCD instead — but the WiFi/NTP/
 preferences engine underneath is the same one.
 
+<p align="center">
+  <img src="photos/010.%20temporal_anomaly_clock_photo.jpg" alt="Temporal Anomaly Clock, mounted and running" width="360">
+</p>
+
 ---
 
 ## Hardware
