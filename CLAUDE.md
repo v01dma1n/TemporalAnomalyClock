@@ -73,6 +73,26 @@ on ESP-IDF's own git-describe stamp:
   portfolio use the same scheme — check each project's own CLAUDE.md
   first, don't assume this one's approach transfers silently.
 
+## AP mode (captive portal)
+
+`TemporalAnomalyClockApp::activateAccessPoint()` (`main/temporal_anomaly_app.cpp`)
+overrides the base's `runBlockingLoop()` with its own loop so it can drive
+the boot-screen banner (`JOIN WIFI: ...` → `OPEN IN BROWSER: ...` once a
+client actually associates).
+
+- **5-minute no-client timeout**: if nobody ever joins the AP, the device
+  reboots (`esp_restart()`) instead of sitting in the portal forever --
+  lets it fall back to retrying stored WiFi credentials on its own (e.g.
+  after a transient outage triggered the double-reset AP request, or
+  `NTP_SYNC` dropped here with no RTC fitted). The countdown only runs
+  *before* a client connects -- once someone joins, they get as long as
+  they need to fill in and save the form, no timeout pressure.
+- Verified on real hardware both ways: forcing AP mode via a genuine
+  double power-cycle (unplug/replug twice within ~10s, not just a soft
+  `idf.py flash`/EN reset) and leaving it untouched confirmed the reboot
+  fires at exactly 300s and the FSM resumes normal `WIFI_CONNECT` ->
+  `NTP_SYNC` -> `RUNNING_NORMAL` afterward.
+
 ## Conventions
 - Base class names (BaseConfig, BaseAccessPointManager, BaseNtpClockApp,
   IBaseClock, IDisplayDriver) mirror ESP32NTPClock on Arduino. Preserve
