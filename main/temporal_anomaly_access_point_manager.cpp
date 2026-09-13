@@ -1,8 +1,19 @@
 #include "temporal_anomaly_access_point_manager.h"
 
+#include <algorithm>
+#include <cstring>
+
 void TemporalAnomalyAccessPointManager::initializeFormFields() {
     BaseAccessPointManager::initializeFormFields();
     auto& cfg = static_cast<TemporalAnomalyPreferences&>(_prefs).config;
+
+    // This app hardcodes wifiDisconnectIdle() to false to preserve its
+    // 15-min weather cadence (see TemporalAnomalyClockApp), so the base
+    // class's checkbox for it would be silently ignored — drop it.
+    _formFields.erase(
+        std::remove_if(_formFields.begin(), _formFields.end(),
+            [](const FormField& f) { return std::strcmp(f.id, "wifiidle") == 0; }),
+        _formFields.end());
 
     _formFields.push_back(FormField{
         "show_startup", "Show Startup Animation", false, VALIDATION_NONE,

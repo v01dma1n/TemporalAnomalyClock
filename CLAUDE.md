@@ -93,6 +93,18 @@ client actually associates).
   fires at exactly 300s and the FSM resumes normal `WIFI_CONNECT` ->
   `NTP_SYNC` -> `RUNNING_NORMAL` afterward.
 
+## WiFi idle policy
+
+`wifiDisconnectIdle()` is hardcoded `false` in `TemporalAnomalyClockApp`
+(`main/temporal_anomaly_app.h`), overriding `BaseNtpClockApp`'s
+prefs-backed default (now `true` — see ESP32NTPClock2's WiFi idle
+policy). `WeatherManager` polls every 15 min from `loop()`, much tighter
+than the library's hourly resync cadence; dropping WiFi between syncs
+would silently stale the weather readout to ~hourly. The portal's
+"disconnect between syncs" checkbox is removed for this app
+(`TemporalAnomalyAccessPointManager::initializeFormFields()`) since it
+would otherwise be silently ignored. Same call as DeskradarClock.
+
 ## Conventions
 - Base class names (BaseConfig, BaseAccessPointManager, BaseNtpClockApp,
   IBaseClock, IDisplayDriver) mirror ESP32NTPClock on Arduino. Preserve

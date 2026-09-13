@@ -60,6 +60,14 @@ public:
 
     bool isOkToRunScenes() const override;
 
+    // WeatherManager polls every 15 min from loop(), much tighter than the
+    // library's hourly WiFi-idle resync cadence, so dropping WiFi between
+    // syncs (the new default) would silently stale the weather readout to
+    // ~hourly. Keep the WiFi association up to preserve the existing
+    // 15-min cadence, same call as DeskradarClock (which needs it for
+    // continuous ADS-B polling).
+    bool wifiDisconnectIdle() const override { return false; }
+
     // --- IWeatherClock --------------------------------------------------------
     const char* getOwmApiKey() const override { return _appPrefs.config.owmApiKey; }
     const char* getOwmCity()   const override { return _appPrefs.config.owmCity; }
