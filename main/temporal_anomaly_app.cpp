@@ -2,6 +2,7 @@
 #include "clock_dial_bg.h"
 #include "photo_face.h"
 #include "version.h"
+#include "ap_banner.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -136,28 +137,21 @@ static constexpr int64_t kApNoClientTimeoutUs = 5 * 60 * 1000000LL;
 void TemporalAnomalyClockApp::activateAccessPoint() {
     _apManagerConcrete.setup(APP_HOST_NAME);
 
-    char waiting[48];
-    snprintf(waiting, sizeof(waiting), "JOIN WIFI:\n%s", APP_HOST_NAME);
-    _displayManager->setAnimation(std::make_unique<StaticTextAnimation>(waiting));
+    // Setup instructions on the display come from the shared library
+    // banner (ESP32NTPClock2's apBannerStart(): "SETUP MODE - JOIN WIFI
+    // <ssid>" until a phone joins, then "OPEN 192.168.4.1 IN BROWSER",
+    // back to the join line if the phone leaves). It runs in its own task,
+    // so this loop only has to own the no-client reboot timeout, which the
+    // library doesn't provide -- hence not calling runBlockingLoop().
+    apBannerStart(*_displayManager, APP_HOST_NAME);
 
-    // BaseAccessPointManager::runBlockingLoop() deliberately has no
-    // display dependency (see ESP32WiFi2's CLAUDE.md) -- it's the
-    // caller's job to push banner updates while it's captive, so we run
-    // our own loop here instead of calling it, switching the banner once
-    // a client actually associates to tell them where to point a
-    // browser. The DNS captive-portal hijack pops this automatically on
-    // most phones, but not reliably enough to skip an explicit
-    // instruction -- 192.168.4.1 is the fixed default soft-AP address
-    // (see base_access_point_manager.cpp's startSoftAp()).
-    bool shownConnected = false;
+    bool clientSeen = false;
     int64_t startUs = esp_timer_get_time();
     while (true) {
-        if (!shownConnected && _apManagerConcrete.isClientConnected()) {
-            shownConnected = true;
-            _displayManager->setAnimation(std::make_unique<StaticTextAnimation>(
-                "OPEN IN BROWSER:\nhttp://192.168.4.1"));
+        if (!clientSeen && _apManagerConcrete.isClientConnected()) {
+            clientSeen = true;
         }
-        if (!shownConnected && esp_timer_get_time() - startUs > kApNoClientTimeoutUs) {
+        if (!clientSeen && esp_timer_get_time() - startUs > kApNoClientTimeoutUs) {
             LOGINF("AP mode timed out with no client after %lld us; rebooting",
                    (long long)kApNoClientTimeoutUs);
             esp_restart();

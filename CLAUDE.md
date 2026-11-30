@@ -76,9 +76,10 @@ on ESP-IDF's own git-describe stamp:
 ## AP mode (captive portal)
 
 `TemporalAnomalyClockApp::activateAccessPoint()` (`main/temporal_anomaly_app.cpp`)
-overrides the base's `runBlockingLoop()` with its own loop so it can drive
-the boot-screen banner (`JOIN WIFI: ...` → `OPEN IN BROWSER: ...` once a
-client actually associates).
+shows the setup steps via ESP32NTPClock2's shared `apBannerStart()`
+(scrolling "SETUP MODE - JOIN WIFI temporal-anomaly" → "OPEN 192.168.4.1
+IN BROWSER" once a phone joins, back again if it leaves), and runs its own
+loop instead of `runBlockingLoop()` only to own the no-client timeout below.
 
 - **5-minute no-client timeout**: if nobody ever joins the AP, the device
   reboots (`esp_restart()`) instead of sitting in the portal forever --
