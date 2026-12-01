@@ -76,18 +76,13 @@ on ESP-IDF's own git-describe stamp:
 ## AP mode (captive portal)
 
 `TemporalAnomalyClockApp::activateAccessPoint()` (`main/temporal_anomaly_app.cpp`)
-shows the setup steps via ESP32NTPClock2's shared `apBannerStart()`
-(scrolling "SETUP MODE - JOIN WIFI temporal-anomaly" → "OPEN 192.168.4.1
-IN BROWSER" once a phone joins, back again if it leaves), and runs its own
-loop instead of `runBlockingLoop()` only to own the no-client timeout below.
+shows the setup steps via ESP32NTPClock2's shared `apBannerStart()` and
+then calls `runBlockingLoop()`.
 
-- **5-minute no-client timeout**: if nobody ever joins the AP, the device
-  reboots (`esp_restart()`) instead of sitting in the portal forever --
-  lets it fall back to retrying stored WiFi credentials on its own (e.g.
-  after a transient outage triggered the double-reset AP request, or
-  `NTP_SYNC` dropped here with no RTC fitted). The countdown only runs
-  *before* a client connects -- once someone joins, they get as long as
-  they need to fill in and save the form, no timeout pressure.
+- **5-minute no-client timeout**: now the library FSM's
+  (`IBaseClock::apNoClientTimeoutMs()`, default 5 min) -- if nobody joins
+  the AP, the clock reboots and retries its stored WiFi. Once a client
+  joins it's disarmed. Was a TA-specific loop here before 2026-11-30.
 - Verified on real hardware both ways: forcing AP mode via a genuine
   double power-cycle (unplug/replug twice within ~10s, not just a soft
   `idf.py flash`/EN reset) and leaving it untouched confirmed the reboot

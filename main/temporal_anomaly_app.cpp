@@ -126,36 +126,14 @@ void TemporalAnomalyClockApp::formatTime(char* txt, unsigned txt_size,
     strftime(txt, txt_size, format, &ti);
 }
 
-// If nobody ever joins the AP, give up and reboot rather than sitting in
-// the portal forever -- lets the device fall back to retrying its stored
-// WiFi credentials on its own (e.g. after a transient outage triggered
-// the double-reset AP request, or NTP_SYNC dropped here with no RTC).
-// Only counts down while no client is connected: once someone joins,
-// they get as long as they need to fill in the form.
-static constexpr int64_t kApNoClientTimeoutUs = 5 * 60 * 1000000LL;
-
 void TemporalAnomalyClockApp::activateAccessPoint() {
     _apManagerConcrete.setup(APP_HOST_NAME);
 
     // Setup instructions on the display come from the shared library
     // banner (ESP32NTPClock2's apBannerStart(): "SETUP MODE - JOIN WIFI
-    // <ssid>" until a phone joins, then "OPEN 192.168.4.1 IN BROWSER",
-    // back to the join line if the phone leaves). It runs in its own task,
-    // so this loop only has to own the no-client reboot timeout, which the
-    // library doesn't provide -- hence not calling runBlockingLoop().
+    // <ssid>" until a phone joins, then "OPEN 192.168.4.1 IN BROWSER").
+    // The 5-minute no-client reboot is the library FSM's too
+    // (IBaseClock::apNoClientTimeoutMs()).
     apBannerStart(*_displayManager, APP_HOST_NAME);
-
-    bool clientSeen = false;
-    int64_t startUs = esp_timer_get_time();
-    while (true) {
-        if (!clientSeen && _apManagerConcrete.isClientConnected()) {
-            clientSeen = true;
-        }
-        if (!clientSeen && esp_timer_get_time() - startUs > kApNoClientTimeoutUs) {
-            LOGINF("AP mode timed out with no client after %lld us; rebooting",
-                   (long long)kApNoClientTimeoutUs);
-            esp_restart();
-        }
-        vTaskDelay(pdMS_TO_TICKS(50));
-    }
+    _apManagerConcrete.runBlockingLoop();
 }
